@@ -29,6 +29,16 @@ app.use(async (req, res, next) => {
   next();
 });
 
+app.use("/api", (req, res, next) => {
+  const lockKey = process.env.APP_LOCK_KEY;
+  if (lockKey && req.headers["x-app-key"] !== lockKey) {
+    return res
+      .status(401)
+      .json({ message: "Ứng dụng đang khoá. Vui lòng nhập mã mở khoá." });
+  }
+  next();
+});
+
 app.use("/api/tasks", tasksRouter);
 
 if (!process.env.VERCEL) {
