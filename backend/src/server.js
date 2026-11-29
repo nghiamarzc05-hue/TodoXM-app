@@ -14,10 +14,27 @@ app.use(
   })
 );
 
+let dbInitPromise = null;
+const ensureDB = async () => {
+  if (!dbInitPromise) {
+    dbInitPromise = connectDB();
+  }
+  return dbInitPromise;
+};
+
+app.use(async (req, res, next) => {
+  await ensureDB();
+  next();
+});
+
 app.use("/api/tasks", tasksRouter);
 
-connectDB().then(() => {
-  app.listen(PORT, () => {
-    console.log(`Server bắt đầu trên cổng ${PORT}`);
+if (!process.env.VERCEL) {
+  ensureDB().then(() => {
+    app.listen(PORT, () => {
+      console.log(`Server bắt đầu trên cổng ${PORT}`);
+    });
   });
-});
+}
+
+export default app;
