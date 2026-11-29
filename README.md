@@ -2,12 +2,13 @@
 
 ## 概要
 
-MERNスタック（MongoDB / Express / React / Node.js）で開発した、フルスタックのタスク管理アプリです。フロントエンドとAPIを1つのVercelプロジェクトにまとめてデプロイし、データベースはMongoDB Atlasに接続しています。
+MERNスタック（MongoDB / Express / React / Node.js）で開発した、フルスタックのタスク管理アプリです。ユーザー登録・ログイン機能を備え、各ユーザーは自分のタスクだけを管理できます。フロントエンドとAPIを1つのVercelプロジェクトにまとめてデプロイし、データベースはMongoDB Atlasに接続しています。
 
 - **デモ: https://todoxm-app.vercel.app**
 
 ### 機能
 
+- ユーザー登録・ログイン（JWT認証）
 - タスクのCRUD（追加・編集・削除・完了切替）
 - 状態フィルタ（すべて / 進行中 / 完了）と期間フィルタ（今日 / 週間 / 月間 / すべて）
 - ページネーション（1ページ4件）
@@ -17,31 +18,49 @@ MERNスタック（MongoDB / Express / React / Node.js）で開発した、フ�
 
 - フロントエンド: React 19 (Vite) / Tailwind CSS 4 / Axios / Sonner
 - バックエンド: Node.js / Express / Mongoose（REST API）
+- 認証: bcryptjs（パスワードのハッシュ化）/ JWT（jsonwebtoken）
 - データベース: MongoDB Atlas
 - デプロイ: Vercel（フロントエンド + サーバーレスAPIを同一プロジェクトで運用）
 
 ### 工夫した点
 
+- 全てのタスクAPIにログイン必須の認証ミドルウェアを付け、検索・追加・更新・削除の全てをログインユーザー本人のデータだけに限定しています。他人のタスクIDを指定した場合は存在しないものとして404を返します。
+- パスワードは平文で保存せず、bcryptでハッシュ化して保存します。ログイン状態はJWTで管理し、フロントエンドはトークンをlocalStorageに保持します。
 - Vercelのサーバーレス構成に合わせ、フロントエンドの静的配信とAPI（`api/index.js`）をリライトで振り分ける単一プロジェクト構成にしました。
-- DB接続はリクエストごとに確認する実装にし、コールドスタート時でも安定して応答できるようにしています。
+- DB接続はリクエストごとに確認する実装にし、接続できていない場合はサンプルデータでごまかさず、503エラーを正直に返します。
+- 起動には環境変数 `JWT_SECRET` が必須で、未設定の場合はエラーを返して処理を続行しません。
 
 ### 構成
 
 ```
-frontend/   Reactアプリ（Vite + Tailwind CSS 4）
-backend/    Express API — routes / controllers / model（src/配下）
-api/        Vercelサーバーレス関数のエントリポイント
-vercel.json ビルドとリライトの設定
+frontend/          Reactアプリ（Vite + Tailwind CSS 4）
+backend/src/       Express API
+  config/          DB接続
+  models/          User / Task
+  controllers/     auth / tasks
+  routes/          auth / tasks
+  middleware/      認証（requireAuth）
+backend/scripts/   既存タスクの所有者割り当てスクリプト
+api/index.js       Vercelサーバーレス用エントリ
+vercel.json        ビルドとリライトの設定
 ```
+
+### 環境変数
+
+| 名前 | 用途 |
+|---|---|
+| `MONGO_URI` | MongoDB Atlasへの接続文字列 |
+| `JWT_SECRET` | JWTの署名に使う秘密鍵（値はリポジトリに含めない） |
 
 ---
 
 ## Giới thiệu (Tiếng Việt)
 
-App quản lý công việc full-stack MERN: giao diện React và API Express chạy chung trên một project Vercel, dữ liệu lưu thật vào MongoDB Atlas.
+App quản lý công việc full-stack MERN có tài khoản người dùng: giao diện React và API Express chạy chung trên một project Vercel, dữ liệu lưu thật vào MongoDB Atlas. Mỗi tài khoản chỉ thấy và quản lý được việc của chính mình.
 
 ### Tính năng
 
+- Đăng ký / đăng nhập bằng email (mật khẩu băm bằng bcrypt, phiên đăng nhập bằng JWT)
 - CRUD công việc đầy đủ (thêm, sửa, xoá, đánh dấu hoàn thành)
 - Lọc theo trạng thái (tất cả / đang làm / đã xong) và theo thời gian (hôm nay / tuần này / tháng này / tất cả)
 - Phân trang (4 việc mỗi trang)
@@ -49,7 +68,7 @@ App quản lý công việc full-stack MERN: giao diện React và API Express c
 
 ### Cách chạy ở máy local
 
-Backend (tạo file `backend/.env` chứa `MONGO_URI=<chuỗi kết nối MongoDB Atlas>`, mẫu ở `backend/.env.example`):
+Backend (tạo file `backend/.env` chứa `MONGO_URI=<chuỗi kết nối MongoDB Atlas>` và `JWT_SECRET=<chuỗi bí mật tự đặt>`, mẫu ở `backend/.env.example`):
 
 ```bash
 cd backend
