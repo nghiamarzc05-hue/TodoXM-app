@@ -1,0 +1,150 @@
+import { useState } from "react";
+import { Calendar, CheckCircle2, Circle, SquarePen, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import api from "@/lib/axios";
+import { cn } from "@/lib/utils";
+import { Button } from "./ui/button";
+import { Card, Input } from "./ui/primitives";
+
+export function TaskCard({ task, onTaskChanged }) {
+  const [isEditing, setIsEditing] = useState(false);
+  const [editTitle, setEditTitle] = useState(task.title);
+  const isComplete = task.status === "complete";
+
+  const handleToggleStatus = async () => {
+    const nextStatus = isComplete ? "active" : "complete";
+    try {
+      await api.put(`/tasks/${task._id}`, { status: nextStatus });
+      toast.success(
+        nextStatus === "complete"
+          ? `Đã hoàn thành "${task.title}"`
+          : `Đã chuyển "${task.title}" sang chưa hoàn thành`
+      );
+      onTaskChanged();
+    } catch (error) {
+      console.error("Lỗi khi cập nhật trạng thái:", error);
+      toast.error("Không thể cập nhật trạng thái nhiệm vụ.");
+    }
+  };
+
+  const handleSaveTitle = async () => {
+    const trimmed = editTitle.trim();
+    if (!trimmed || trimmed === task.title) {
+      setEditTitle(task.title);
+      setIsEditing(false);
+      return;
+    }
+
+    try {
+      await api.put(`/tasks/${task._id}`, { title: trimmed });
+      toast.success("Đã cập nhật nội dung nhiệm vụ.");
+      setIsEditing(false);
+      onTaskChanged();
+    } catch (error) {
+      console.error("Lỗi khi sửa nhiệm vụ:", error);
+      toast.error("Không thể cập nhật nhiệm vụ.");
+    }
+  };
+
+  const handleDelete = async () => {
+    try {
+      await api.delete(`/tasks/${task._id}`);
+      toast.success("Nhiệm vụ đã được xóa.");
+      onTaskChanged();
+    } catch (error) {
+      console.error("Lỗi khi xóa nhiệm vụ:", error);
+      toast.error("Không thể xóa nhiệm vụ.");
+    }
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === "Enter") {
+      handleSaveTitle();
+    } else if (e.key === "Escape") {
+      setEditTitle(task.title);
+      setIsEditing(false);
+    }
+  };
+
+  return (
+    <Card className="group p-4 hover:shadow-md transition-all">
+      <div className="flex items-center gap-3">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={handleToggleStatus}
+          className={cn(
+            "rounded-full shrink-0",
+            isComplete
+              ? "text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"
+              : "text-slate-400 hover:text-violet-600"
+          )}
+          aria-label="Đổi trạng thái"
+        >
+          {isComplete ? (
+            <CheckCircle2 className="size-5" />
+          ) : (
+            <Circle className="size-5" />
+          )}
+        </Button>
+
+        <div className="flex-1 min-w-0">
+          {isEditing ? (
+            <Input
+              autoFocus
+              value={editTitle}
+              onChange={(e) => setEditTitle(e.target.value)}
+              onBlur={handleSaveTitle}
+              onKeyDown={handleKeyDown}
+              className="h-9"
+            />
+          ) : (
+            <p
+              className={cn(
+                "text-sm sm:text-base font-medium truncate",
+                isComplete && "line-through text-slate-400"
+              )}
+            >
+              {task.title}
+            </p>
+          )}
+
+          <div className="mt-1 flex items-center gap-2 text-xs text-slate-400">
+            <Calendar className="size-3" />
+            <span>{new Date(task.createdAt).toLocaleString("vi-VN")}</span>
+            {task.completedAt && (
+              <span>
+                • Xong lúc {new Date(task.completedAt).toLocaleString("vi-VN")}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={() => {
+              setIsEditing(true);
+              setEditTitle(task.title);
+            }}
+            aria-label="Chỉnh sửa"
+          >
+            <SquarePen className="size-4" />
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            size="icon"
+            onClick={handleDelete}
+            aria-label="Xóa"
+          >
+            <Trash2 className="size-4" />
+          </Button>
+        </div>
+      </div>
+    </Card>
+  );
+}
