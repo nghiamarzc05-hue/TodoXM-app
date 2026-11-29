@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Toaster, toast } from "sonner";
-import api from "@/lib/axios";
+import api, { TOKEN_KEY, USER_KEY } from "@/lib/axios";
+import { AuthScreen } from "./components/AuthScreen";
 import { Header } from "./components/Header";
 import { AddTask } from "./components/AddTask";
 import { StatsAndFilters } from "./components/StatsAndFilters";
@@ -9,7 +10,18 @@ import { TaskListPagination } from "./components/TaskListPagination";
 import { DateTimeFilter } from "./components/DateTimeFilter";
 import { Footer } from "./components/Footer";
 
+const readStoredUser = () => {
+  try {
+    const raw = localStorage.getItem(USER_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+};
+
 export function App() {
+  const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY));
+  const [user, setUser] = useState(readStoredUser);
   const [tasks, setTasks] = useState([]);
   const [activeCount, setActiveCount] = useState(0);
   const [completeCount, setCompleteCount] = useState(0);
@@ -18,11 +30,25 @@ export function App() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
-  const [locked, setLocked] = useState(false);
-  const [keyInput, setKeyInput] = useState("");
-  const [unlockError, setUnlockError] = useState(false);
+
+  const handleLogout = useCallback(() => {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(USER_KEY);
+    setToken(null);
+    setUser(null);
+    setTasks([]);
+    setActiveCount(0);
+    setCompleteCount(0);
+    setPage(1);
+  }, []);
 
   const fetchTasks = useCallback(async () => {
+    if (!token) {
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
     try {
       const res = await api.get("/tasks", {
         params: {
@@ -43,40 +69,51 @@ export function App() {
         setPage(data.totalPages || 1);
       }
     } catch (error) {
-      if (error.response?.status === 401) {
-        if (localStorage.getItem("todoxm-app-key")) {
-          setUnlockError(true);
-        }
-        setLocked(true);
-      } else {
+      if (error.response?.status !== 401) {
         console.error("Lỗi khi tải danh sách nhiệm vụ:", error);
         toast.error("Không thể kết nối tới máy chủ backend.");
       }
     } finally {
       setLoading(false);
     }
-  }, [dateFilter, statusFilter, page]);
+  }, [token, dateFilter, statusFilter, page]);
 
   useEffect(() => {
     fetchTasks();
   }, [fetchTasks]);
 
   useEffect(() => {
-    const onLocked = () => setLocked(true);
-    window.addEventListener("todoxm-locked", onLocked);
-    return () => window.removeEventListener("todoxm-locked", onLocked);
+    if (!token || user) return;
+    api
+      .get("/auth/me")
+      .then((res) => {
+        if (res.data?.user) {
+          setUser(res.data.user);
+          localStorage.setItem(USER_KEY, JSON.stringify(res.data.user));
+        }
+      })
+      .catch(() => {});
+  }, [token, user]);
+
+  useEffect(() => {
+    const onUnauthorized = () => {
+      setToken(null);
+      setUser(null);
+      setTasks([]);
+      setActiveCount(0);
+      setCompleteCount(0);
+    };
+    window.addEventListener("todoxm-unauthorized", onUnauthorized);
+    return () =>
+      window.removeEventListener("todoxm-unauthorized", onUnauthorized);
   }, []);
 
-  const handleUnlock = (e) => {
-    e.preventDefault();
-    const value = keyInput.trim();
-    if (!value) return;
-    localStorage.setItem("todoxm-app-key", value);
-    setKeyInput("");
-    setUnlockError(false);
-    setLocked(false);
-    setLoading(true);
-    fetchTasks();
+  const handleAuthSuccess = (authedUser) => {
+    setToken(localStorage.getItem(TOKEN_KEY));
+    setUser(authedUser);
+    setPage(1);
+    setStatusFilter("all");
+    setDateFilter("today");
   };
 
   const handleStatusFilterChange = (nextStatus) => {
@@ -89,42 +126,11 @@ export function App() {
     setPage(1);
   };
 
-  if (locked) {
+  if (!token) {
     return (
       <>
         <Toaster richColors position="top-right" />
-        <main className="mx-auto max-w-md px-4 py-16">
-          <form
-            onSubmit={handleUnlock}
-            className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
-          >
-            <h1 className="text-center text-2xl font-bold">
-              🔒 TodoXM-app đang khoá
-            </h1>
-            <p className="text-center text-sm text-slate-500">
-              Nhập mã mở khoá để tiếp tục.
-            </p>
-            {unlockError && (
-              <p className="text-center text-sm text-red-500">
-                Mã mở khoá chưa đúng, thử lại nhé.
-              </p>
-            )}
-            <input
-              type="password"
-              value={keyInput}
-              onChange={(e) => setKeyInput(e.target.value)}
-              placeholder="Mã mở khoá"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 outline-none focus:border-violet-500"
-              autoFocus
-            />
-            <button
-              type="submit"
-              className="w-full rounded-lg bg-violet-600 px-3 py-2 font-medium text-white hover:bg-violet-700"
-            >
-              Mở khoá
-            </button>
-          </form>
-        </main>
+        <AuthScreen onAuthSuccess={handleAuthSuccess} />
       </>
     );
   }
@@ -133,7 +139,7 @@ export function App() {
     <>
       <Toaster richColors position="top-right" />
       <main className="mx-auto max-w-2xl px-4 py-10 sm:py-14 space-y-6">
-        <Header />
+        <Header user={user} onLogout={handleLogout} />
 
         <AddTask onTaskAdded={fetchTasks} />
 

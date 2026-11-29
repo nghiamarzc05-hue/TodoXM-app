@@ -1,35 +1,10 @@
 import crypto from "crypto";
+import mongoose from "mongoose";
 import Task from "../models/Task.js";
 import { isMongoConnected } from "../config/db.js";
 
-// In-memory store used when MONGO_URI is not configured
-const now = Date.now();
-let memoryTasks = [
-  {
-    _id: crypto.randomUUID(),
-    title: "Hoàn thành API CRUD với Express & MongoDB",
-    status: "complete",
-    completedAt: new Date(now - 3600 * 1000).toISOString(),
-    createdAt: new Date(now - 7200 * 1000).toISOString(),
-    updatedAt: new Date(now - 3600 * 1000).toISOString(),
-  },
-  {
-    _id: crypto.randomUUID(),
-    title: "Xây dựng giao diện TodoX với React & Tailwind CSS 4",
-    status: "active",
-    completedAt: null,
-    createdAt: new Date(now - 1800 * 1000).toISOString(),
-    updatedAt: new Date(now - 1800 * 1000).toISOString(),
-  },
-  {
-    _id: crypto.randomUUID(),
-    title: "Kiểm tra tính năng lọc theo ngày và phân trang",
-    status: "active",
-    completedAt: null,
-    createdAt: new Date(now - 600 * 1000).toISOString(),
-    updatedAt: new Date(now - 600 * 1000).toISOString(),
-  },
-];
+// In-memory store when MONGO_URI is not configured (starts empty, no sample data)
+const memoryTasks = [];
 
 const getStartDateForFilter = (filter) => {
   const current = new Date();
@@ -38,12 +13,11 @@ const getStartDateForFilter = (filter) => {
       return new Date(current.getFullYear(), current.getMonth(), current.getDate());
     case "week": {
       const mondayOffset = current.getDay() === 0 ? 6 : current.getDay() - 1;
-      const monday = new Date(
+      return new Date(
         current.getFullYear(),
         current.getMonth(),
         current.getDate() - mondayOffset
       );
-      return monday;
     }
     case "month":
       return new Date(current.getFullYear(), current.getMonth(), 1);
@@ -61,12 +35,15 @@ export const getAllTasks = async (req, res) => {
 
   try {
     if (isMongoConnected()) {
-      const dateQuery = startDate ? { createdAt: { $gte: startDate } } : {};
+      const baseMatch = {
+        user: new mongoose.Types.ObjectId(req.userId),
+        ...(startDate ? { createdAt: { $gte: startDate } } : {}),
+      };
       const statusQuery =
         status === "active" || status === "complete" ? { status } : {};
 
       const [result] = await Task.aggregate([
-        { $match: dateQuery },
+        { $match: baseMatch },
         {
           $facet: {
             tasks: [
@@ -98,15 +75,17 @@ export const getAllTasks = async (req, res) => {
       });
     }
 
-    // In-memory fallback
-    const dateFiltered = memoryTasks.filter((t) =>
+    const userTasks = memoryTasks.filter((t) => t.user === req.userId);
+    const dateFiltered = userTasks.filter((t) =>
       startDate ? new Date(t.createdAt) >= startDate : true
     );
     const activeCount = dateFiltered.filter((t) => t.status === "active").length;
     const completeCount = dateFiltered.filter((t) => t.status === "complete").length;
 
     const statusFiltered = dateFiltered
-      .filter((t) => (status === "active" || status === "complete" ? t.status === status : true))
+      .filter((t) =>
+        status === "active" || status === "complete" ? t.status === status : true
+      )
       .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
     const totalPages = Math.max(1, Math.ceil(statusFiltered.length / limitNum));
@@ -123,7 +102,9 @@ export const getAllTasks = async (req, res) => {
     });
   } catch (error) {
     console.error("Lỗi khi gọi getAllTasks:", error);
-    return res.status(500).json({ message: "Lỗi hệ thống khi lấy danh sách nhiệm vụ" });
+    return res
+      .status(500)
+      .json({ message: "Lỗi hệ thống khi lấy danh sách nhiệm vụ" });
   }
 };
 
@@ -135,7 +116,7 @@ export const createTask = async (req, res) => {
     }
 
     if (isMongoConnected()) {
-      const task = new Task({ title });
+      const task = new Task({ title, user: req.userId });
       const newTask = await task.save();
       return res.status(201).json(newTask);
     }
@@ -143,6 +124,7 @@ export const createTask = async (req, res) => {
     const timestamp = new Date().toISOString();
     const newTask = {
       _id: crypto.randomUUID(),
+      user: req.userId,
       title,
       status: "active",
       completedAt: null,
@@ -166,7 +148,9 @@ export const updateTask = async (req, res) => {
     if (typeof title === "string") {
       const trimmed = title.trim();
       if (!trimmed) {
-        return res.status(400).json({ message: "Tiêu đề nhiệm vụ không được để trống" });
+        return res
+          .status(400)
+          .json({ message: "Tiêu đề nhiệm vụ không được để trống" });
       }
       updates.title = trimmed;
     }
@@ -176,14 +160,23 @@ export const updateTask = async (req, res) => {
     }
 
     if (isMongoConnected()) {
-      const updatedTask = await Task.findByIdAndUpdate(id, updates, { new: true });
+      if (!mongoose.Types.ObjectId.isValid(id)) {
+        return res.status(404).json({ message: "Nhiệm vụ không tồn tại" });
+      }
+      const updatedTask = await Task.findOneAndUpdate(
+        { _id: id, user: req.userId },
+        updates,
+        { new: true }
+      );
       if (!updatedTask) {
         return res.status(404).json({ message: "Nhiệm vụ không tồn tại" });
       }
       return res.status(200).json(updatedTask);
     }
 
-    const index = memoryTasks.findIndex((t) => t._id === id);
+    const index = memoryTasks.findIndex(
+      (t) => t._id === id && t.user === req.userId
+    );
     if (index === -1) {
       return res.status(404).json({ message: "Nhiệm vụ không tồn tại" });
     }
@@ -201,7 +194,9 @@ export const updateTask = async (req, res) => {
     return res.status(200).json(memoryTasks[index]);
   } catch (error) {
     console.error("Lỗi khi gọi updateTask:", error);
-    return res.status(500).json({ message: "Lỗi hệ thống khi cập nhật nhiệm vụ" });
+    return res
+      .status(500)
+      .json({ message: "Lỗi hệ thống khi cập nhật nhiệm vụ" });
   }
 };
 
@@ -210,19 +205,31 @@ export const deleteTask = async (req, res) => {
     const { id } = req.params;
 
     if (isMongoConnected()) {
-      const deletedTask = await Task.findByIdAndDelete(id);
+      if (!mongoose.Types.ObjectId.isValid(id)) {
+        return res.status(404).json({ message: "Nhiệm vụ không tồn tại" });
+      }
+      const deletedTask = await Task.findOneAndDelete({
+        _id: id,
+        user: req.userId,
+      });
       if (!deletedTask) {
         return res.status(404).json({ message: "Nhiệm vụ không tồn tại" });
       }
-      return res.status(200).json({ message: "Xóa nhiệm vụ thành công", task: deletedTask });
+      return res
+        .status(200)
+        .json({ message: "Xóa nhiệm vụ thành công", task: deletedTask });
     }
 
-    const index = memoryTasks.findIndex((t) => t._id === id);
+    const index = memoryTasks.findIndex(
+      (t) => t._id === id && t.user === req.userId
+    );
     if (index === -1) {
       return res.status(404).json({ message: "Nhiệm vụ không tồn tại" });
     }
     const [deletedTask] = memoryTasks.splice(index, 1);
-    return res.status(200).json({ message: "Xóa nhiệm vụ thành công", task: deletedTask });
+    return res
+      .status(200)
+      .json({ message: "Xóa nhiệm vụ thành công", task: deletedTask });
   } catch (error) {
     console.error("Lỗi khi gọi deleteTask:", error);
     return res.status(500).json({ message: "Lỗi hệ thống khi xóa nhiệm vụ" });

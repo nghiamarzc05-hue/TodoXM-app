@@ -4,14 +4,17 @@ const BASE_URL =
   import.meta.env.VITE_API_URL ||
   (import.meta.env.PROD ? "/api" : "http://localhost:5001/api");
 
+export const TOKEN_KEY = "todoxm-token";
+export const USER_KEY = "todoxm-user";
+
 const api = axios.create({
   baseURL: BASE_URL,
 });
 
 api.interceptors.request.use((config) => {
-  const key = localStorage.getItem("todoxm-app-key");
-  if (key) {
-    config.headers["x-app-key"] = key;
+  const token = localStorage.getItem(TOKEN_KEY);
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
 });
@@ -19,8 +22,15 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
-      window.dispatchEvent(new Event("todoxm-locked"));
+    const requestUrl = error.config?.url || "";
+    const isAuthRequest =
+      requestUrl.includes("/auth/login") ||
+      requestUrl.includes("/auth/register");
+
+    if (error.response?.status === 401 && !isAuthRequest) {
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(USER_KEY);
+      window.dispatchEvent(new Event("todoxm-unauthorized"));
     }
     return Promise.reject(error);
   }

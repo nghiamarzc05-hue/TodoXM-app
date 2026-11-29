@@ -5,8 +5,11 @@ import {
   getAllTasks,
   updateTask,
 } from "../controllers/tasksControllers.js";
+import { requireAuth } from "../middleware/auth.js";
 
 const router = express.Router();
+
+router.use(requireAuth);
 
 router.get("/", getAllTasks);
 router.post("/", createTask);

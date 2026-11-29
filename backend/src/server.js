@@ -2,7 +2,15 @@ import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import { connectDB } from "./config/db.js";
+import authRouter from "./routes/authRouters.js";
 import tasksRouter from "./routes/tasksRouters.js";
+
+if (!process.env.JWT_SECRET) {
+  console.error("LỖI CẤU HÌNH: Thiếu biến môi trường JWT_SECRET.");
+  if (!process.env.VERCEL) {
+    process.exit(1);
+  }
+}
 
 const PORT = process.env.PORT || 5001;
 const app = express();
@@ -29,16 +37,7 @@ app.use(async (req, res, next) => {
   next();
 });
 
-app.use("/api", (req, res, next) => {
-  const lockKey = process.env.APP_LOCK_KEY;
-  if (lockKey && req.headers["x-app-key"] !== lockKey) {
-    return res
-      .status(401)
-      .json({ message: "Ứng dụng đang khoá. Vui lòng nhập mã mở khoá." });
-  }
-  next();
-});
-
+app.use("/api/auth", authRouter);
 app.use("/api/tasks", tasksRouter);
 
 if (!process.env.VERCEL) {
