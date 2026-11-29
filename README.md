@@ -1,10 +1,10 @@
-# TodoG — MERN Stack Todo App
+# TodoXM-app — MERN Stack Todo App
 
 ## 概要
 
 MERNスタック（MongoDB / Express / React / Node.js）で開発した、フルスタックのタスク管理アプリです。フロントエンドとAPIを1つのVercelプロジェクトにまとめてデプロイし、データベースはMongoDB Atlasに接続しています。
 
-- **デモ: https://todog-five.vercel.app**
+- **デモ: https://todoxm-app.vercel.app**
 
 ### 機能
 
