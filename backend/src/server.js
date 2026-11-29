@@ -14,16 +14,18 @@ app.use(
   })
 );
 
-let dbInitPromise = null;
-const ensureDB = async () => {
-  if (!dbInitPromise) {
-    dbInitPromise = connectDB();
-  }
-  return dbInitPromise;
-};
+const ensureDB = () => connectDB();
 
 app.use(async (req, res, next) => {
-  await ensureDB();
+  const connected = await ensureDB();
+  const uriConfigured = Boolean(
+    process.env.MONGO_URI || process.env.MONGODB_CONNECTIONSTRING
+  );
+  if (!connected && uriConfigured) {
+    return res
+      .status(503)
+      .json({ message: "Không kết nối được cơ sở dữ liệu, vui lòng thử lại." });
+  }
   next();
 });
 
