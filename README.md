@@ -13,10 +13,11 @@ MERNスタック（MongoDB / Express / React / Node.js）で開発した、フ�
 - 状態フィルタ（すべて / 進行中 / 完了）と期間フィルタ（今日 / 週間 / 月間 / すべて）
 - ページネーション（1ページ4件）
 - 件数表示（進行中・完了）
+- モバイル対応UI（長いタイトルの折り返し表示、40pxのタップ領域、ヘッダーを隠さないトースト配置）と基本PWA（ホーム画面への追加対応）
 
 ### 使用技術
 
-- フロントエンド: React 19 (Vite) / Tailwind CSS 4 / Axios / Sonner
+- フロントエンド: React 19 (Vite) / Tailwind CSS 4 / Axios / Sonner / Web App Manifest（基本PWA）
 - バックエンド: Node.js / Express / Mongoose（REST API）
 - 認証: bcryptjs（パスワードのハッシュ化）/ JWT（jsonwebtoken）
 - データベース: MongoDB Atlas
@@ -29,6 +30,7 @@ MERNスタック（MongoDB / Express / React / Node.js）で開発した、フ�
 - Vercelのサーバーレス構成に合わせ、フロントエンドの静的配信とAPI（`api/index.js`）をリライトで振り分ける単一プロジェクト構成にしました。
 - DB接続はリクエストごとに確認する実装にし、接続できていない場合はサンプルデータでごまかさず、503エラーを正直に返します。
 - 起動には環境変数 `JWT_SECRET` が必須で、未設定の場合はエラーを返して処理を続行しません。
+- スマートフォン（幅390px前後）での操作性を検証し、長いタスク名の折り返し、編集・削除ボタンの40×40pxタップ領域確保、ヘッダーと重ならない右下トースト表示、`manifest.webmanifest`によるホーム画面追加に対応しました。
 
 ### 講座版からの改善点
 
@@ -38,12 +40,14 @@ MERNスタック（MongoDB / Express / React / Node.js）で開発した、フ�
 - 全てのタスクAPIをログイン必須にし、データをユーザーごとに分離しました。他人のタスクに対する更新・削除には404を返します。
 - フロントエンドとAPIを1つのVercelプロジェクトに統合し、サーバーレス構成で運用しています。
 - DB接続をリクエストごとに確認し、未接続の場合はデータを誤魔化さず503エラーを返します。
+- モバイル向けのタップ領域・折り返し表示・トースト配置の調整と、基本PWA（マニフェスト・アイコン）を追加しました。
 - React 19 / Mongoose 9など、講座時点より新しいメジャーバージョンを採用しています。
 
 ### 構成
 
 ```
 frontend/          Reactアプリ（Vite + Tailwind CSS 4）
+  public/          PWAマニフェスト・アプリアイコン
 backend/src/       Express API
   config/          DB接続
   models/          User / Task
@@ -75,6 +79,7 @@ App quản lý công việc full-stack MERN có tài khoản người dùng: gia
 - Lọc theo trạng thái (tất cả / đang làm / đã xong) và theo thời gian (hôm nay / tuần này / tháng này / tất cả)
 - Phân trang (4 việc mỗi trang)
 - Hiển thị số việc đang làm / đã xong
+- Tối ưu giao diện di động (tự xuống dòng tiêu đề dài, vùng bấm nút 40×40px, toast góc dưới phải không che Header) và hỗ trợ PWA cơ bản (thêm vào màn hình chính)
 
 ### Cách chạy ở máy local
 
