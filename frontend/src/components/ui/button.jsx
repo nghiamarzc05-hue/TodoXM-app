@@ -10,7 +10,7 @@ const VARIANTS = {
 const SIZES = {
   default: "h-10 px-4 py-2 text-sm",
   sm: "h-8 px-3 text-xs",
-  icon: "h-8 w-8 p-0",
+  icon: "h-10 w-10 sm:h-8 sm:w-8 p-0",
 };
 
 export function Button({

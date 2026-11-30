@@ -68,7 +68,7 @@ export function TaskCard({ task, onTaskChanged }) {
 
   return (
     <Card className="group p-4 hover:shadow-md transition-all">
-      <div className="flex items-center gap-3">
+      <div className="flex items-start gap-3">
         <Button
           type="button"
           variant="ghost"
@@ -89,7 +89,7 @@ export function TaskCard({ task, onTaskChanged }) {
           )}
         </Button>
 
-        <div className="flex-1 min-w-0">
+        <div className="flex-1 min-w-0 pt-1 sm:pt-0.5">
           {isEditing ? (
             <Input
               autoFocus
@@ -102,7 +102,7 @@ export function TaskCard({ task, onTaskChanged }) {
           ) : (
             <p
               className={cn(
-                "text-sm sm:text-base font-medium truncate",
+                "text-sm sm:text-base font-medium break-words",
                 isComplete && "line-through text-slate-400"
               )}
             >
@@ -110,8 +110,8 @@ export function TaskCard({ task, onTaskChanged }) {
             </p>
           )}
 
-          <div className="mt-1 flex items-center gap-2 text-xs text-slate-400">
-            <Calendar className="size-3" />
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-400">
+            <Calendar className="size-3 shrink-0" />
             <span>{new Date(task.createdAt).toLocaleString("vi-VN")}</span>
             {task.completedAt && (
               <span>
@@ -121,7 +121,7 @@ export function TaskCard({ task, onTaskChanged }) {
           </div>
         </div>
 
-        <div className="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+        <div className="flex items-center gap-2 sm:gap-1 shrink-0 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
           <Button
             type="button"
             variant="ghost"

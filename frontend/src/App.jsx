@@ -129,7 +129,7 @@ export function App() {
   if (!token) {
     return (
       <>
-        <Toaster richColors position="top-right" />
+        <Toaster richColors position="bottom-right" />
         <AuthScreen onAuthSuccess={handleAuthSuccess} />
       </>
     );
@@ -137,7 +137,7 @@ export function App() {
 
   return (
     <>
-      <Toaster richColors position="top-right" />
+      <Toaster richColors position="bottom-right" />
       <main className="mx-auto max-w-2xl px-4 py-10 sm:py-14 space-y-6">
         <Header user={user} onLogout={handleLogout} />
 
