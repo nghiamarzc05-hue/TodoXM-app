@@ -1,6 +1,9 @@
 import jwt from "jsonwebtoken";
+import mongoose from "mongoose";
+import User from "../models/User.js";
+import { isMongoConnected } from "../config/db.js";
 
-export const requireAuth = (req, res, next) => {
+export const requireAuth = async (req, res, next) => {
   const secret = process.env.JWT_SECRET;
   if (!secret) {
     return res
@@ -22,13 +25,37 @@ export const requireAuth = (req, res, next) => {
       .json({ message: "Vui lòng đăng nhập để tiếp tục." });
   }
 
+  let payload;
   try {
-    const payload = jwt.verify(token, secret);
-    req.userId = payload.userId;
-    next();
+    payload = jwt.verify(token, secret);
   } catch {
     return res
       .status(401)
       .json({ message: "Phiên đăng nhập đã hết hạn hoặc không hợp lệ." });
   }
+
+  const userId = typeof payload?.userId === "string" ? payload.userId : "";
+  if (!userId) {
+    return res.status(401).json({ message: "Phiên đăng nhập không hợp lệ." });
+  }
+
+  if (isMongoConnected()) {
+    try {
+      const valid =
+        mongoose.Types.ObjectId.isValid(userId) &&
+        Boolean(await User.exists({ _id: userId }));
+      if (!valid) {
+        return res
+          .status(401)
+          .json({ message: "Tài khoản không còn tồn tại, vui lòng đăng nhập lại." });
+      }
+    } catch {
+      return res
+        .status(503)
+        .json({ message: "Không kiểm tra được phiên đăng nhập, vui lòng thử lại." });
+    }
+  }
+
+  req.userId = userId;
+  next();
 };
