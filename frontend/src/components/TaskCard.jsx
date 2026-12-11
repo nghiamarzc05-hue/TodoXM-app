@@ -9,10 +9,13 @@ import { Card, Input } from "./ui/primitives";
 export function TaskCard({ task, onTaskChanged }) {
   const [isEditing, setIsEditing] = useState(false);
   const [editTitle, setEditTitle] = useState(task.title);
+  const [busy, setBusy] = useState(false);
   const isComplete = task.status === "complete";
 
   const handleToggleStatus = async () => {
+    if (busy) return;
     const nextStatus = isComplete ? "active" : "complete";
+    setBusy(true);
     try {
       await api.put(`/tasks/${task._id}`, { status: nextStatus });
       toast.success(
@@ -24,10 +27,13 @@ export function TaskCard({ task, onTaskChanged }) {
     } catch (error) {
       console.error("Lỗi khi cập nhật trạng thái:", error);
       toast.error("Không thể cập nhật trạng thái nhiệm vụ.");
+    } finally {
+      setBusy(false);
     }
   };
 
   const handleSaveTitle = async () => {
+    if (busy) return;
     const trimmed = editTitle.trim();
     if (!trimmed || trimmed === task.title) {
       setEditTitle(task.title);
@@ -35,6 +41,7 @@ export function TaskCard({ task, onTaskChanged }) {
       return;
     }
 
+    setBusy(true);
     try {
       await api.put(`/tasks/${task._id}`, { title: trimmed });
       toast.success("Đã cập nhật nội dung nhiệm vụ.");
@@ -43,10 +50,14 @@ export function TaskCard({ task, onTaskChanged }) {
     } catch (error) {
       console.error("Lỗi khi sửa nhiệm vụ:", error);
       toast.error("Không thể cập nhật nhiệm vụ.");
+    } finally {
+      setBusy(false);
     }
   };
 
   const handleDelete = async () => {
+    if (busy) return;
+    setBusy(true);
     try {
       await api.delete(`/tasks/${task._id}`);
       toast.success("Nhiệm vụ đã được xóa.");
@@ -54,6 +65,8 @@ export function TaskCard({ task, onTaskChanged }) {
     } catch (error) {
       console.error("Lỗi khi xóa nhiệm vụ:", error);
       toast.error("Không thể xóa nhiệm vụ.");
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -74,6 +87,7 @@ export function TaskCard({ task, onTaskChanged }) {
           variant="ghost"
           size="icon"
           onClick={handleToggleStatus}
+          disabled={busy}
           className={cn(
             "rounded-full shrink-0",
             isComplete
@@ -130,6 +144,7 @@ export function TaskCard({ task, onTaskChanged }) {
               setIsEditing(true);
               setEditTitle(task.title);
             }}
+            disabled={busy}
             aria-label="Chỉnh sửa"
           >
             <SquarePen className="size-4" />
@@ -139,6 +154,7 @@ export function TaskCard({ task, onTaskChanged }) {
             variant="destructive"
             size="icon"
             onClick={handleDelete}
+            disabled={busy}
             aria-label="Xóa"
           >
             <Trash2 className="size-4" />

@@ -6,32 +6,62 @@ import { isMongoConnected } from "../config/db.js";
 // In-memory store when MONGO_URI is not configured (starts empty, no sample data)
 const memoryTasks = [];
 
-const getStartDateForFilter = (filter) => {
-  const current = new Date();
-  switch (filter) {
-    case "today":
-      return new Date(current.getFullYear(), current.getMonth(), current.getDate());
-    case "week": {
-      const mondayOffset = current.getDay() === 0 ? 6 : current.getDay() - 1;
-      return new Date(
-        current.getFullYear(),
-        current.getMonth(),
-        current.getDate() - mondayOffset
-      );
-    }
-    case "month":
-      return new Date(current.getFullYear(), current.getMonth(), 1);
-    case "all":
-    default:
-      return null;
+const DEFAULT_TZ = process.env.DEFAULT_TZ || "Asia/Ho_Chi_Minh";
+
+const zoneOffsetMs = (date, zone) => {
+  const p = new Intl.DateTimeFormat("en-US", {
+    timeZone: zone,
+    hour12: false,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  })
+    .formatToParts(date)
+    .reduce((o, part) => ((o[part.type] = part.value), o), {});
+  const wall = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute, +p.second);
+  return wall - Math.floor(date.getTime() / 1000) * 1000;
+};
+
+const resolveZone = (tz) => {
+  if (typeof tz !== "string" || !tz) return DEFAULT_TZ;
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: tz });
+    return tz;
+  } catch {
+    return DEFAULT_TZ;
   }
 };
 
+export const getStartDateForFilter = (filter, tz) => {
+  if (filter !== "today" && filter !== "week" && filter !== "month") return null;
+
+  const zone = resolveZone(tz);
+  const now = new Date();
+  const off = zoneOffsetMs(now, zone);
+  const wall = new Date(now.getTime() + off);
+  const dayOfWeek = wall.getUTCDay();
+
+  let day = wall.getUTCDate();
+  if (filter === "week") day -= dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+
+  const isMonth = filter === "month";
+  const midnightWall = Date.UTC(
+    wall.getUTCFullYear(),
+    wall.getUTCMonth(),
+    isMonth ? 1 : day
+  );
+  const guess = midnightWall - off;
+  return new Date(midnightWall - zoneOffsetMs(new Date(guess), zone));
+};
+
 export const getAllTasks = async (req, res) => {
-  const { filter = "today", status = "all", page = "1", limit = "4" } = req.query;
+  const { filter = "today", status = "all", page = "1", limit = "4", tz } = req.query;
   const pageNum = Math.max(1, parseInt(page, 10) || 1);
   const limitNum = Math.max(1, Math.min(50, parseInt(limit, 10) || 4));
-  const startDate = getStartDateForFilter(filter);
+  const startDate = getStartDateForFilter(filter, tz);
 
   try {
     if (isMongoConnected()) {

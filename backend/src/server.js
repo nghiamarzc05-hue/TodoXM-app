@@ -13,6 +13,16 @@ if (!process.env.JWT_SECRET) {
 }
 
 const PORT = process.env.PORT || 5001;
+const MONGO_URI = process.env.MONGO_URI || process.env.MONGODB_CONNECTIONSTRING;
+const isProduction =
+  Boolean(process.env.VERCEL) || process.env.NODE_ENV === "production";
+
+if (isProduction && !MONGO_URI) {
+  console.error(
+    "LỖI CẤU HÌNH: production thiếu MONGO_URI/MONGODB_CONNECTIONSTRING — đã tắt chế độ lưu tạm trên bộ nhớ."
+  );
+}
+
 const app = express();
 
 app.use(express.json());
@@ -25,11 +35,13 @@ app.use(
 const ensureDB = () => connectDB();
 
 app.use(async (req, res, next) => {
+  if (isProduction && !MONGO_URI) {
+    return res
+      .status(503)
+      .json({ message: "Máy chủ chưa được cấu hình cơ sở dữ liệu." });
+  }
   const connected = await ensureDB();
-  const uriConfigured = Boolean(
-    process.env.MONGO_URI || process.env.MONGODB_CONNECTIONSTRING
-  );
-  if (!connected && uriConfigured) {
+  if (!connected && MONGO_URI) {
     return res
       .status(503)
       .json({ message: "Không kết nối được cơ sở dữ liệu, vui lòng thử lại." });

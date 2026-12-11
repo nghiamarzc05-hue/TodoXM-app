@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Toaster, toast } from "sonner";
 import api, { TOKEN_KEY, USER_KEY } from "@/lib/axios";
 import { AuthScreen } from "./components/AuthScreen";
@@ -19,6 +19,8 @@ const readStoredUser = () => {
   }
 };
 
+const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
 export function App() {
   const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY));
   const [user, setUser] = useState(readStoredUser);
@@ -30,6 +32,7 @@ export function App() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
+  const seq = useRef(0);
 
   const handleLogout = useCallback(() => {
     localStorage.removeItem(TOKEN_KEY);
@@ -49,6 +52,7 @@ export function App() {
     }
 
     setLoading(true);
+    const id = ++seq.current;
     try {
       const res = await api.get("/tasks", {
         params: {
@@ -56,8 +60,10 @@ export function App() {
           status: statusFilter,
           page,
           limit: 4,
+          tz: TZ,
         },
       });
+      if (id !== seq.current) return;
 
       const data = res.data;
       setTasks(data.tasks || []);
@@ -69,12 +75,13 @@ export function App() {
         setPage(data.totalPages || 1);
       }
     } catch (error) {
+      if (id !== seq.current) return;
       if (error.response?.status !== 401) {
         console.error("Lỗi khi tải danh sách nhiệm vụ:", error);
         toast.error("Không thể kết nối tới máy chủ backend.");
       }
     } finally {
-      setLoading(false);
+      if (id === seq.current) setLoading(false);
     }
   }, [token, dateFilter, statusFilter, page]);
 
