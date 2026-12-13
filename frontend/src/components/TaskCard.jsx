@@ -25,8 +25,10 @@ export function TaskCard({ task, onTaskChanged }) {
       );
       onTaskChanged();
     } catch (error) {
-      console.error("Lỗi khi cập nhật trạng thái:", error);
-      toast.error("Không thể cập nhật trạng thái nhiệm vụ.");
+      if (error.response?.status !== 401) {
+        console.error("Lỗi khi cập nhật trạng thái:", error);
+        toast.error("Không thể cập nhật trạng thái nhiệm vụ.");
+      }
     } finally {
       setBusy(false);
     }
@@ -48,8 +50,10 @@ export function TaskCard({ task, onTaskChanged }) {
       setIsEditing(false);
       onTaskChanged();
     } catch (error) {
-      console.error("Lỗi khi sửa nhiệm vụ:", error);
-      toast.error("Không thể cập nhật nhiệm vụ.");
+      if (error.response?.status !== 401) {
+        console.error("Lỗi khi sửa nhiệm vụ:", error);
+        toast.error("Không thể cập nhật nhiệm vụ.");
+      }
     } finally {
       setBusy(false);
     }
@@ -63,8 +67,10 @@ export function TaskCard({ task, onTaskChanged }) {
       toast.success("Nhiệm vụ đã được xóa.");
       onTaskChanged();
     } catch (error) {
-      console.error("Lỗi khi xóa nhiệm vụ:", error);
-      toast.error("Không thể xóa nhiệm vụ.");
+      if (error.response?.status !== 401) {
+        console.error("Lỗi khi xóa nhiệm vụ:", error);
+        toast.error("Không thể xóa nhiệm vụ.");
+      }
     } finally {
       setBusy(false);
     }

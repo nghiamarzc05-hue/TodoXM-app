@@ -24,8 +24,10 @@ export function AddTask({ onTaskAdded }) {
       setTitle("");
       onTaskAdded();
     } catch (error) {
-      console.error("Lỗi khi thêm nhiệm vụ:", error);
-      toast.error("Lỗi xảy ra khi thêm nhiệm vụ mới.");
+      if (error.response?.status !== 401) {
+        console.error("Lỗi khi thêm nhiệm vụ:", error);
+        toast.error("Lỗi xảy ra khi thêm nhiệm vụ mới.");
+      }
     } finally {
       setSubmitting(false);
     }
