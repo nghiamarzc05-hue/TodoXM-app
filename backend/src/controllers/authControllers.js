@@ -17,7 +17,10 @@ const signToken = (userId) => {
   if (!secret) {
     throw new Error("MISSING_JWT_SECRET");
   }
-  return jwt.sign({ userId: String(userId) }, secret, { expiresIn: "7d" });
+  return jwt.sign({ userId: String(userId) }, secret, {
+    algorithm: "HS256",
+    expiresIn: "7d",
+  });
 };
 
 const formatUser = (user) => ({
@@ -28,29 +31,37 @@ const formatUser = (user) => ({
 
 export const register = async (req, res) => {
   try {
-    const name = req.body?.name?.trim();
-    const email = req.body?.email?.trim().toLowerCase();
+    const rawName = req.body?.name;
+    const rawEmail = req.body?.email;
     const password = req.body?.password;
 
-    if (!name) {
-      return res.status(400).json({ message: "Vui lòng nhập họ tên." });
-    }
-    if (!email || !EMAIL_REGEX.test(email)) {
-      return res.status(400).json({ message: "Email không đúng định dạng." });
-    }
-    if (typeof password !== "string" || password.length < 6) {
+    const name = typeof rawName === "string" ? rawName.trim() : "";
+    const email = typeof rawEmail === "string" ? rawEmail.trim().toLowerCase() : "";
+
+    if (!name || name.length > 100) {
       return res
         .status(400)
-        .json({ message: "Mật khẩu phải có tối thiểu 6 ký tự." });
+        .json({ message: "Vui lòng nhập họ tên hợp lệ (tối đa 100 ký tự)." });
     }
-
-    const passwordHash = await bcrypt.hash(password, 10);
+    if (!email || email.length > 254 || !EMAIL_REGEX.test(email)) {
+      return res.status(400).json({ message: "Email không đúng định dạng." });
+    }
+    if (
+      typeof password !== "string" ||
+      password.length < 6 ||
+      password.length > 128
+    ) {
+      return res
+        .status(400)
+        .json({ message: "Mật khẩu phải từ 6 đến 128 ký tự." });
+    }
 
     if (isMongoConnected()) {
       const existing = await User.findOne({ email });
       if (existing) {
         return res.status(409).json({ message: "Email đã được sử dụng." });
       }
+      const passwordHash = await bcrypt.hash(password, 10);
       const user = await User.create({ name, email, passwordHash });
       const token = signToken(user._id);
       return res.status(201).json({ token, user: formatUser(user) });
@@ -59,6 +70,7 @@ export const register = async (req, res) => {
     if (memoryUsers.some((u) => u.email === email)) {
       return res.status(409).json({ message: "Email đã được sử dụng." });
     }
+    const passwordHash = await bcrypt.hash(password, 10);
     const newUser = {
       _id: crypto.randomUUID(),
       name,
@@ -78,17 +90,24 @@ export const register = async (req, res) => {
     if (error.code === 11000) {
       return res.status(409).json({ message: "Email đã được sử dụng." });
     }
-    console.error("Lỗi khi đăng ký:", error);
+    console.error("Lỗi khi đăng ký:", error?.message || "Unknown");
     return res.status(500).json({ message: "Lỗi hệ thống khi đăng ký." });
   }
 };
 
 export const login = async (req, res) => {
   try {
-    const email = req.body?.email?.trim().toLowerCase();
+    const rawEmail = req.body?.email;
     const password = req.body?.password;
+    const email = typeof rawEmail === "string" ? rawEmail.trim().toLowerCase() : "";
 
-    if (!email || typeof password !== "string" || !password) {
+    if (
+      !email ||
+      email.length > 254 ||
+      typeof password !== "string" ||
+      !password ||
+      password.length > 128
+    ) {
       return res
         .status(400)
         .json({ message: "Vui lòng nhập đầy đủ email và mật khẩu." });

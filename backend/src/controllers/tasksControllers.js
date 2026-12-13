@@ -140,9 +140,12 @@ export const getAllTasks = async (req, res) => {
 
 export const createTask = async (req, res) => {
   try {
-    const title = req.body?.title?.trim();
-    if (!title) {
-      return res.status(400).json({ message: "Vui lòng nhập tiêu đề nhiệm vụ" });
+    const rawTitle = req.body?.title;
+    const title = typeof rawTitle === "string" ? rawTitle.trim() : "";
+    if (!title || title.length > 500) {
+      return res.status(400).json({
+        message: "Vui lòng nhập tiêu đề nhiệm vụ hợp lệ (tối đa 500 ký tự).",
+      });
     }
 
     if (isMongoConnected()) {
@@ -172,19 +175,43 @@ export const createTask = async (req, res) => {
 export const updateTask = async (req, res) => {
   try {
     const { id } = req.params;
-    const { title, status } = req.body || {};
+    const body = req.body;
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return res.status(400).json({ message: "Dữ liệu cập nhật không hợp lệ." });
+    }
 
+    const allowedKeys = new Set(["title", "status"]);
+    const keys = Object.keys(body);
+    if (keys.length === 0 || keys.some((k) => !allowedKeys.has(k))) {
+      return res.status(400).json({
+        message: "Chỉ được phép cập nhật tiêu đề hoặc trạng thái nhiệm vụ.",
+      });
+    }
+
+    const { title, status } = body;
     const updates = {};
-    if (typeof title === "string") {
-      const trimmed = title.trim();
-      if (!trimmed) {
+
+    if (title !== undefined) {
+      if (typeof title !== "string") {
         return res
           .status(400)
-          .json({ message: "Tiêu đề nhiệm vụ không được để trống" });
+          .json({ message: "Tiêu đề nhiệm vụ không hợp lệ." });
+      }
+      const trimmed = title.trim();
+      if (!trimmed || trimmed.length > 500) {
+        return res.status(400).json({
+          message: "Tiêu đề nhiệm vụ không được để trống (tối đa 500 ký tự).",
+        });
       }
       updates.title = trimmed;
     }
-    if (status === "active" || status === "complete") {
+
+    if (status !== undefined) {
+      if (status !== "active" && status !== "complete") {
+        return res
+          .status(400)
+          .json({ message: "Trạng thái nhiệm vụ không hợp lệ." });
+      }
       updates.status = status;
       updates.completedAt = status === "complete" ? new Date() : null;
     }

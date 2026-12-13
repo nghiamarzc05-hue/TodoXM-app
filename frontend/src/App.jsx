@@ -14,7 +14,9 @@ const readStoredUser = () => {
   try {
     const raw = localStorage.getItem(USER_KEY);
     return raw ? JSON.parse(raw) : null;
-  } catch {
+  } catch (err) {
+    console.warn("Dữ liệu người dùng trong bộ nhớ trình duyệt bị lỗi, đã xoá.", err);
+    localStorage.removeItem(USER_KEY);
     return null;
   }
 };
@@ -99,8 +101,14 @@ export function App() {
           localStorage.setItem(USER_KEY, JSON.stringify(res.data.user));
         }
       })
-      .catch(() => {});
-  }, [token, user]);
+      .catch((error) => {
+        if (error.response?.status === 404) {
+          handleLogout();
+        } else if (error.response?.status !== 401) {
+          console.error("Lỗi khi lấy thông tin tài khoản:", error.message);
+        }
+      });
+  }, [token, user, handleLogout]);
 
   useEffect(() => {
     const onUnauthorized = () => {

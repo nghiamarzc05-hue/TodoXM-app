@@ -25,7 +25,15 @@ if (isProduction && !MONGO_URI) {
 
 const app = express();
 
-app.use(express.json());
+app.disable("x-powered-by");
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  next();
+});
+
+app.use(express.json({ limit: "16kb" }));
 app.use(
   cors({
     origin: process.env.CLIENT_URL || "http://localhost:5173",
@@ -51,6 +59,17 @@ app.use(async (req, res, next) => {
 
 app.use("/api/auth", authRouter);
 app.use("/api/tasks", tasksRouter);
+
+app.use((err, req, res, next) => {
+  if (err?.type === "entity.parse.failed") {
+    return res.status(400).json({ message: "Dữ liệu JSON không hợp lệ." });
+  }
+  if (err?.type === "entity.too.large") {
+    return res.status(413).json({ message: "Dữ liệu gửi lên quá lớn." });
+  }
+  console.error("Lỗi không xác định:", err?.message || "Unknown");
+  return res.status(500).json({ message: "Lỗi hệ thống, vui lòng thử lại." });
+});
 
 if (!process.env.VERCEL) {
   ensureDB().then(() => {

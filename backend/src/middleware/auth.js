@@ -27,8 +27,11 @@ export const requireAuth = async (req, res, next) => {
 
   let payload;
   try {
-    payload = jwt.verify(token, secret);
-  } catch {
+    payload = jwt.verify(token, secret, { algorithms: ["HS256"] });
+  } catch (err) {
+    if (err?.name !== "TokenExpiredError" && err?.name !== "JsonWebTokenError") {
+      console.error("Lỗi xác thực JWT:", err?.message || "Unknown");
+    }
     return res
       .status(401)
       .json({ message: "Phiên đăng nhập đã hết hạn hoặc không hợp lệ." });
@@ -49,7 +52,8 @@ export const requireAuth = async (req, res, next) => {
           .status(401)
           .json({ message: "Tài khoản không còn tồn tại, vui lòng đăng nhập lại." });
       }
-    } catch {
+    } catch (err) {
+      console.error("Lỗi kiểm tra người dùng trong DB:", err?.message || "Unknown");
       return res
         .status(503)
         .json({ message: "Không kiểm tra được phiên đăng nhập, vui lòng thử lại." });
