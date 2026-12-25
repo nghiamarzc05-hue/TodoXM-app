@@ -34,6 +34,7 @@ export function App() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState(null);
   const seq = useRef(0);
 
   const handleLogout = useCallback(() => {
@@ -45,15 +46,18 @@ export function App() {
     setActiveCount(0);
     setCompleteCount(0);
     setPage(1);
+    setFetchError(null);
   }, []);
 
   const fetchTasks = useCallback(async () => {
     if (!token) {
       setLoading(false);
+      setFetchError(null);
       return;
     }
 
     setLoading(true);
+    setFetchError(null);
     const id = ++seq.current;
     try {
       const res = await api.get("/tasks", {
@@ -80,7 +84,13 @@ export function App() {
       if (id !== seq.current) return;
       if (error.response?.status !== 401) {
         console.error("Lỗi khi tải danh sách nhiệm vụ:", error);
-        toast.error("Không thể kết nối tới máy chủ backend.");
+        const msg =
+          error.response?.data?.message ||
+          (error.response?.status === 503
+            ? "Máy chủ đang tạm thời gián đoạn (503). Vui lòng thử lại."
+            : "Không thể kết nối tới máy chủ backend.");
+        setFetchError(msg);
+        toast.error(msg);
       }
     } finally {
       if (id === seq.current) setLoading(false);
@@ -169,6 +179,8 @@ export function App() {
           tasks={tasks}
           statusFilter={statusFilter}
           loading={loading}
+          error={fetchError}
+          onRetry={fetchTasks}
           onTaskChanged={fetchTasks}
         />
 
